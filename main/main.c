@@ -10,9 +10,12 @@
 #include "round_robin.h"
 #include "kernel_timer.h"
 #include "irq_control.h"
+#include "syscall.h"
+#include "syscall_wrappers.c"
 
 // definido em tarefa.c (nao tem header proprio)
 void tarefa_init_preempt(pcb_t *pcb, uint32_t *stack_mem, void (*func)(void));
+
 
 // nossa tabela de vetores, definida em arch/trap.S
 extern void meu_vector_table(void);
@@ -27,6 +30,8 @@ static pcb_t host_task;
 
 // tarefa que esta na CPU agora
 static pcb_t *current_task = NULL;
+
+pcb_t *kernel_current(void) { return current_task; }
 
 // chamada pelo trap.S (meu_intercept): salva o sp atual e devolve
 // o sp da proxima tarefa escolhida pelo escalonador.
@@ -47,6 +52,7 @@ uint32_t *pick_next_sp(uint32_t *sp_atual)
     return next->sp;                  // devolve o contexto da que entra
 }
 
+/*
 // ---- tarefas de teste ----
 static void preempt_task_a(void) {
     int i = 0;
@@ -55,6 +61,7 @@ static void preempt_task_a(void) {
         for (volatile int d = 0; d < 3000000; d++) {}
     }
 }
+*/
 
 static void preempt_task_b(void) {
     int i = 0;
@@ -64,10 +71,27 @@ static void preempt_task_b(void) {
     }
 }
 
+
+
+void test_pid() {
+	int pid = getpid();	
+
+	esp_rom_printf(">> get_pid() retornou : %d\n", pid);
+	while(1) {
+		esp_rom_printf(">> to aqui: %d\n");
+	} 
+
+}
+
+
+
+
 void app_main(void) {
     // 1. Tabela + escalonador
     table_init();
     rr_init();
+	
+
 
     // 2. Cria as tarefas e monta os frames iniciais
     tcb_a = table_create("tarefa A", 1);
@@ -76,7 +100,7 @@ void app_main(void) {
         esp_rom_printf("Erro ao criar processos\n");
         return;
     }
-    tarefa_init_preempt(tcb_a, tcb_a->stack_base, preempt_task_a);
+    tarefa_init_preempt(tcb_a, tcb_a->stack_base, test_pid);
     tarefa_init_preempt(tcb_b, tcb_b->stack_base, preempt_task_b);
 
     // 3. Enfileira no round-robin

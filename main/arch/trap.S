@@ -125,6 +125,14 @@ meu_trap:
 	addi t0, t0, 4
 	sw   t0, 124(sp) 
 
+    la   t0, syscall_need_resched   // carrega o endereço de memoria da flag no registrador t0
+    lw   t1, 0(t0)                  // le a flag para detro de t1
+    beqz t1, restore_preempt_frame  // compara se o valor da flag é igual a 0. Caso sim, pula para restore_preempt_frame e segue o fluxo normal
+
+    sw   zero, 0(t0)      // zera a flag
+    mv	 a0, sp 		  // passa o sp atual (frame da tarefa que sai)
+	call pick_next_sp	  // a0 = sp do proximo (frama da tarefa que entra)
+	mv   sp, a0      	  // troca para o frame do proximo
 
 	j restore_preempt_frame
 	

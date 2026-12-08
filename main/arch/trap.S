@@ -18,7 +18,7 @@
 
 // as linhas que nao estao comentadas sao outras interrupcoes de perifericos do esp (cabo tipo C, wifi, bluetooth etc...)
 meu_vector_table:
-    j _panic_handler
+    j meu_trap
     j _interrupt_handler
     j _interrupt_handler
     j _interrupt_handler
@@ -57,6 +57,90 @@ meu_vector_table:
     .section .iram1, "ax"
     .global meu_intercept
     .type meu_intercept, @function
+
+
+
+	.section .iram1, "ax"
+	.global meu_trap
+	.type meu_trap, @function
+meu_trap:
+	addi sp, sp, -144        //abre espaco temporario
+    sw   ra, 0(sp)
+    sw   tp, 8(sp)
+    sw   gp, 12(sp)
+    sw   t0, 16(sp)
+    sw   t1, 20(sp)
+    sw   t2, 24(sp)
+
+    addi t0, sp, 144       //salva o sp original em t0
+    sw   t0, 4(sp)         //salva sp original no frame
+
+    sw   s0, 28(sp)
+    sw   s1, 32(sp)
+    sw   a0, 36(sp)
+    sw   a1, 40(sp)
+    sw   a2, 44(sp)
+    sw   a3, 48(sp)
+    sw   a4, 52(sp)
+    sw   a5, 56(sp)
+    sw   a6, 60(sp)
+    sw   a7, 64(sp)
+    sw   s2, 68(sp)
+    sw   s3, 72(sp)
+    sw   s4, 76(sp)
+    sw   s5, 80(sp)
+    sw   s6, 84(sp)
+    sw   s7, 88(sp)
+    sw   s8, 92(sp)
+    sw   s9, 96(sp)
+    sw   s10, 100(sp)
+    sw   s11, 104(sp)
+    sw   t3, 108(sp)
+    sw   t4, 112(sp)
+    sw   t5, 116(sp)
+    sw   t6, 120(sp)
+
+    csrr t0, mepc       //salvamos o conteudos de mepc e mstatus
+    sw   t0, 124(sp)
+    csrr t0, mstatus
+    sw   t0, 128(sp)
+
+	// e um ecall? (mcause == 11 = ecall vindo do modo maquina)
+    csrr t0, mcause
+    li   t1, 11
+    bne  t0, t1, meu_trap_fault
+
+	lw   a0, 64(sp)    // a7 salvo (numero) -> 1o param do C
+    lw   a1, 36(sp)    // a0 salvo (arg0)
+    lw   a2, 40(sp)    // a1 salvo (arg1)
+    lw   a3, 44(sp)    // a2 salvo (arg2)
+    lw   a4, 48(sp)    // a3 salvo (arg3)
+    lw   a5, 52(sp)    // a4 salvo (arg4)
+    lw   a6, 56(sp)    // a5 salvo (arg5)
+	
+	call syscall_handler
+	
+	sw   a0, 36(sp)                  // retorno -> a0 salvo
+	lw   t0, 124(sp)
+	addi t0, t0, 4
+	sw   t0, 124(sp) 
+
+    la   t0, syscall_need_resched   // carrega o endereço de memoria da flag no registrador t0
+    lw   t1, 0(t0)                  // le a flag para detro de t1
+    beqz t1, restore_preempt_frame  // compara se o valor da flag é igual a 0. Caso sim, pula para restore_preempt_frame e segue o fluxo normal
+
+    sw   zero, 0(t0)      // zera a flag
+    mv	 a0, sp 		  // passa o sp atual (frame da tarefa que sai)
+	call pick_next_sp	  // a0 = sp do proximo (frama da tarefa que entra)
+	mv   sp, a0      	  // troca para o frame do proximo
+
+	j restore_preempt_frame
+	
+
+// Uma boa ideia, seria depois escrever um novo panic handler
+meu_trap_fault:
+	addi sp, sp, 144
+	j _panic_handler
 
 
 // esse cara tem que ser uma troca de contexto completa com os 32 registradores

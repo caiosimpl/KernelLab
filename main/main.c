@@ -63,6 +63,25 @@ static void preempt_task_a(void) {
 }
 */
 
+
+static void test_syscalls_task(void) {
+    esp_rom_printf("\n==== test_syscalls ====\n");
+
+    int pid = getpid();
+    esp_rom_printf("  getpid() = %d   %s\n", pid, (pid == 1) ? "[OK]" : "[FAIL]");
+
+    long n = write(1, "write ok\n", 9);              // imprime "write ok" + testa o retorno
+    esp_rom_printf("  write() = %ld   %s\n", n, (n == 9) ? "[OK]" : "[FAIL]");
+
+    yield();                                         // cede a CPU e volta
+    esp_rom_printf("  voltou do yield   [OK]\n");
+
+    esp_rom_printf("  chamando exit...\n");
+    exit(0);                                         // mata essa tarefa
+    esp_rom_printf("  !! NAO DEVERIA APARECER\n");   // se aparecer, exit falhou
+    while (1) {}
+}
+
 static void preempt_task_b(void) {
     int i = 0;
     while (1) {
@@ -100,8 +119,9 @@ void app_main(void) {
         esp_rom_printf("Erro ao criar processos\n");
         return;
     }
-    tarefa_init_preempt(tcb_a, tcb_a->stack_base, test_pid);
-    tarefa_init_preempt(tcb_b, tcb_b->stack_base, preempt_task_b);
+    
+	tarefa_init_preempt(tcb_a, tcb_a->stack_base, test_syscalls_task);
+	tarefa_init_preempt(tcb_b, tcb_b->stack_base, preempt_task_b);
 
     // 3. Enfileira no round-robin
     if (rr_add(tcb_a->pid) != 0 || rr_add(tcb_b->pid) != 0) {

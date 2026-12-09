@@ -18,3 +18,4 @@ eim_config.toml
 # Python
 __pycache__/
 *.pyc
+backend/data/

@@ -1,7 +1,8 @@
 idf_component_register(
     SRCS
         "main.c"
-        "kernel/process_table.c"
+        "kernel/kernel.c"
+		"kernel/process_table.c"
         "kernel/tarefa.c"
         "kernel/switch.S"
         "schduller/round_robin.c"

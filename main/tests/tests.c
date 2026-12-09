@@ -2,6 +2,8 @@
 #include "pcb.h"
 #include "process_table.h"
 #include "schduller/round_robin.h"
+#include "syscall.h"
+#include "esp_rom_sys.h"
 
 static int _ok, _fail;
 
@@ -251,6 +253,12 @@ void test_table(void) {
 
 	_resumo("test_table");
 
-
 }
 
+
+void run_all_tests(void) {
+	test_table();
+    test_context_switch();
+    test_round_robin();
+    test_round_robin_queue_full();
+}
